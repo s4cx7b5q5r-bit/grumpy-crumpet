@@ -1,66 +1,34 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#30201b">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="robots" content="noindex,nofollow">
 <title>Grumpy Crumpet</title>
-<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#30201b;color:#fff4df;font:600 16px system-ui,sans-serif}
-main{min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 26%,#835438,#43291e 55%,#261915);padding:max(18px,env(safe-area-inset-top)) 20px max(18px,env(safe-area-inset-bottom))}
-section{text-align:center;width:min(100%,420px)}
-img{width:clamp(96px,22vh,175px);aspect-ratio:1;border-radius:30%;box-shadow:0 12px 30px #210f095e;transform:rotate(-5deg);border:4px solid #ffda97}
-h1{margin:18px 0 10px;font:900 clamp(34px,8vw,50px)/1.04 ui-rounded,'Arial Rounded MT Bold',system-ui;letter-spacing:-.055em;text-wrap:balance}
-p{color:#f5d7b6;margin:0 0 24px}
-nav{display:grid;gap:16px}
-a,button{touch-action:manipulation;cursor:pointer;text-decoration:none;color:#3c2418}
-nav a{background:#ffda82;border-radius:24px;display:flex;align-items:center;gap:17px;padding:15px 22px;box-shadow:0 5px 0 #ad692e,0 12px 24px #1d0b092f;font-size:25px;text-align:left;font-weight:800}
-nav a+a{background:#abe5d8;box-shadow:0 5px 0 #4f9385,0 12px 24px #1d0b092f}
-nav a:before{content:"";width:46px;height:46px;border-radius:50%;background:#fff9eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23442a1b' d='M6 3Q6 1 8 2L22 11Q23 12 22 13L8 22Q6 23 6 21Z'/%3E%3C/svg%3E") center/24px no-repeat}
-small{font-size:15px;display:block;font-weight:600;opacity:.8}
-a:active{transform:translateY(3px)}
-a:focus-visible,button:focus-visible{outline:3px solid white;outline-offset:4px}
-#play{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
-header{display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));height:42px;flex:none}
-button{font:inherit;background:#ffda82;border:0;border-radius:20px;padding:6px 16px}
-iframe{width:100%;flex:1;min-height:0;border:0}
-[hidden]{display:none!important}
-@media(orientation:landscape) and (max-height:560px){section{display:grid;grid-template-columns:1fr 1fr;width:min(100%,740px);align-items:center;gap:22px}img{width:24vh}h1{font-size:32px}p{margin:0}nav a{padding:10px 14px;font-size:21px}}
-</style>
-</head>
-<body>
-<main><section>
-<div><img src="icon.png" alt=""><h1>Grumpy Crumpet</h1><p>Choose a version to play</p></div>
-<nav aria-label="Choose a game">
-<a href="claude.html"><span>Claude<small>Original game</small></span></a>
-<a href="chatgpt.html"><span>ChatGPT<small>Updated game</small></span></a>
-</nav>
-</section></main>
-<div id="play" hidden><header><button type="button">‹ Versions</button><span></span></header></div>
-<script>
-const menu=document.querySelector('main'),play=document.querySelector('#play'),back=play.querySelector('button');
-let lastChoice;
-function showMenu(){
- play.querySelector('iframe')?.remove();
- play.hidden=true;menu.hidden=false;document.title='Grumpy Crumpet';lastChoice?.focus();
-}
-for(const link of document.querySelectorAll('nav a'))link.onclick=e=>{
- if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
- e.preventDefault();lastChoice=link;
- const name=link.querySelector('span').firstChild.textContent;
- const frame=document.createElement('iframe');
- frame.title=document.title='Grumpy Crumpet · '+name;
- frame.allow='autoplay; fullscreen';frame.src=link.href;
- play.querySelector('header span').textContent=name;
- history.pushState({playing:true},'','#'+name.toLowerCase());
- menu.hidden=true;play.hidden=false;play.append(frame);back.focus();
-};
-back.onclick=()=>{if(confirm('Leave this game and choose a version?'))history.back()};
-window.onpopstate=()=>{showMenu();if(history.state?.playing)history.replaceState(null,'',location.pathname)};
-if(location.hash)history.replaceState(null,'',location.pathname);
-</script>
-</body></html>
+<meta name="claude:search" content="Grumpy Crumpet is a 3D virtual pet cat game for pre-schoolers. A realistic furry tortoiseshell cat walks around her living room, climbs a cat tree, scratches a post, naps, hides in a box and hunts toys. Stroke, brush and feed her, stack crumpets on her head and take polaroid photos. Bedtime mode, spoken British narration, no reading needed.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2a1d16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grumpy Crumpet">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>body{margin:0}.brand{min-height:100vh;min-height:100dvh}
+.brand{font:800 18px/1.15 ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;color:#fff2d9;background:radial-gradient(ellipse at 50% 25%,#86462d,transparent 76%),#2e1915;display:flex;align-items:center;justify-content:center;text-align:center;gap:clamp(20px,5vmin,48px);padding: max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));box-sizing:border-box;flex-direction:column}
+.portrait{display:block;width:min(44vw,29vh,264px);aspect-ratio:1;border-radius:50%;object-fit:cover;box-shadow:0 0 0 5px #ffda86,0 0 0 12px #ffce6926,0 18px 42px #20100a80;margin:auto}
+.brand strong{display:block;font-size:clamp(38px,9vmin,84px);letter-spacing:-.045em;line-height:.94;text-shadow:0 4px #68301a;transform:rotate(-2deg)}
+.brand section{width:min(90vw,390px)}
+.brand nav{display:grid;gap:16px;margin-top:clamp(22px,5vh,48px)}
+.brand a,.brand button,#versions{display:flex;align-items:center;justify-content:center;color:#412311;background:#ffd572;border-radius:26px;font:inherit;text-decoration:none;border:0;box-shadow:0 5px #b4702c,0 10px 22px #1f0e0944;cursor:pointer}
+.brand nav a{font-size:clamp(21px,4vmin,28px);padding:14px 22px;justify-content:space-between;text-align:left}
+.brand nav a:after{content:'›';font-size:36px}
+.brand nav a+a{background:#fff3dd;box-shadow:0 5px #bba288}
+.brand small{display:block;font-weight:600;font-size:15px;margin-top:4px}
+.brand a:active,.brand button:active{transform:translateY(4px);box-shadow:none}
+:focus-visible{outline:4px solid #65e8ff!important;outline-offset:5px}
+@media(min-aspect-ratio:6/5){.brand{flex-direction:row;gap:8vw}.portrait{width:min(35vw,60vh,360px)}.brand section{width:min(43vw,395px)}.brand strong{font-size:clamp(38px,10vh,84px)}}
+@media(max-height:450px){.brand nav{margin-top:18px;gap:12px}.brand nav a{padding:8px 18px}}
+</style></head><body><main class="brand"><div><img class="portrait" src="icon.png" alt=""></div><section><strong role="heading" aria-level="1">Grumpy<br>Crumpet</strong><nav aria-label="Game versions">
+<a href="original.html"><span>Play original<small>Your usual game</small></span></a>
+<a href="updated.html"><span>Try updated<small>Separate test save</small></span></a>
+</nav></section></main></body></html>
