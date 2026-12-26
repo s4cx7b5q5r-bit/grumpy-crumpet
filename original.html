@@ -165,6 +165,12 @@ h1 span{display:block;transform:rotate(-2.5deg)}h1 span+span{transform:rotate(1.
 
 <script>
 const body=document.body, label=document.querySelector('#status'),go=document.querySelector('#go');
+// Preserve native taps before the game's document-wide gesture guard.
+for(const el of document.querySelectorAll('#versions,#retry')){
+ for(const name of ['touchstart','touchmove','touchend']){
+  el.addEventListener(name,e=>e.stopPropagation(),{passive:true});
+ }
+}
 const timer=setTimeout(launchFailure,60000);
 function launchFailure(){
  clearTimeout(timer);
