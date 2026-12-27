@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Grumpy Crumpet is a 3D virtual pet cat game for pre-schoolers. A realistic furry tortoiseshell cat walks around her living room, climbs a cat tree, scratches a post, naps, hides in a box and hunts toys. Stroke, brush and feed her, stack crumpets on her head and take polaroid photos. Bedtime mode, spoken British narration, no reading needed.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="1.0.0">
+<meta name="version" content="1.0.1">
 <meta name="theme-color" content="#2a1d16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -181,15 +181,15 @@ const VERSION=document.querySelector('meta[name=version]').content;
   try{
    const page=await(await get(location.pathname,'reload')).text(),found=page.match(/name="version" content="([\d.]+)"/);if(!found)throw Error('no version');
    const files=['crumpet.js?v='+found[1],'plus.txt','bath.txt','snuffles.txt','voice-uk-1.bin',...Array.from({length:12},(_,i)=>'art'+String(i).padStart(2,'0')+'.txt')];let done=0;
-   await Promise.all(files.map(async f=>{await(await get(f)).arrayBuffer();show('Refreshing '+Math.round(++done/files.length*100)+'%')}));
-   try{sessionStorage.setItem('crumpet-refreshed',VERSION)}catch(e){}
+   await Promise.all(files.map(async f=>{await(await get(f)).arrayBuffer();if(!stop.signal.aborted)show('Refreshing '+Math.round(++done/files.length*100)+'%')}));
+   try{sessionStorage.setItem('crumpet-refreshed',VERSION+'|'+found[1])}catch(e){}
    location.reload();
-  }catch(e){console.warn('Refresh stopped',e);busy=false;show('No connection · still v'+VERSION,6000)}
+  }catch(e){stop.abort();console.warn('Refresh stopped',e);busy=false;show('No connection · still v'+VERSION,6000)}
   finally{clearTimeout(late)}
  };
  for(const v of vers){v.setAttribute('aria-label','Version '+VERSION+'. Tap five times to refresh the game');v.addEventListener('pointerup',e=>{e.stopPropagation();if(busy)return;n=e.timeStamp-last<1200?n+1:1;last=e.timeStamp;if(n>=5){n=0;refresh()}else if(n>=2)show((5-n)+' more…',1500)})}
  show('v'+VERSION);
- try{const was=sessionStorage.getItem('crumpet-refreshed');if(was){sessionStorage.removeItem('crumpet-refreshed');show(was===VERSION?'v'+VERSION+' · newest ✓':'Updated to v'+VERSION+' ✓',9000)}}catch(e){}
+ try{const was=sessionStorage.getItem('crumpet-refreshed');if(was){sessionStorage.removeItem('crumpet-refreshed');const [from,expected]=was.split('|');if(expected===VERSION)show(from===VERSION?'v'+VERSION+' · newest ✓':'Updated to v'+VERSION+' ✓',9000)}}catch(e){}
 }
 const body=document.body, label=document.querySelector('#status'),go=document.querySelector('#go');
 // Preserve native taps before the game's document-wide gesture guard.
@@ -198,7 +198,12 @@ for(const el of document.querySelectorAll('#retry')){
   el.addEventListener(name,e=>e.stopPropagation(),{passive:true});
  }
 }
-const timer=setTimeout(launchFailure,60000);
+let timer;
+function launchProgress(){
+ clearTimeout(timer);
+ if(!body.classList.contains('nogl')&&!body.classList.contains('ready'))timer=setTimeout(launchFailure,60000);
+}
+launchProgress();
 function launchFailure(){
  clearTimeout(timer);
  body.classList.add('nogl');
@@ -230,6 +235,7 @@ requestAnimationFrame(()=>requestAnimationFrame(async()=>{
    const r=await fetch('art'+String(i).padStart(2,'0')+'.txt');
    if(!r.ok)throw Error('Game data '+i+' returned '+r.status);
    const data=await r.text();
+   launchProgress();
    if(!body.classList.contains('nogl'))label.textContent='Loading game files · '+(++done)+' of 12';
    return data;
  }));
@@ -240,7 +246,7 @@ requestAnimationFrame(()=>requestAnimationFrame(async()=>{
  label.textContent='Loading Crumpet’s rooms…';
  const js=document.createElement('script');
  js.onerror=launchFailure;
- js.onload=()=>{window.crumpetData=null;if(!body.classList.contains('nogl'))label.textContent='Drawing the first scene…'};
+ js.onload=()=>{launchProgress();window.crumpetData=null;if(!body.classList.contains('nogl'))label.textContent='Drawing the first scene…'};
  js.src='crumpet.js?v='+VERSION;document.head.append(js);
 }));
 </script></body></html>
