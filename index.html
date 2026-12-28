@@ -6,7 +6,7 @@
 <meta name="claude:search" content="Grumpy Crumpet is a 3D virtual pet cat game for pre-schoolers. A realistic furry tortoiseshell cat walks around her living room, climbs a cat tree, scratches a post, naps, hides in a box and hunts toys. Stroke, brush and feed her, stack crumpets on her head and take polaroid photos. Bedtime mode, spoken British narration, no reading needed.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="version" content="1.0.1">
+<meta name="version" content="1.1.0">
 <meta name="theme-color" content="#2a1d16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -132,6 +132,44 @@ h1 span{display:block;transform:rotate(-2.5deg)}h1 span+span{transform:rotate(1.
 @media(max-aspect-ratio:115/100){#title{padding-top:calc(max(10px,env(safe-area-inset-top)) + 64px)}}
 @media(max-height:450px){#tr{gap:5px}.lg{width:clamp(44px,13vh,52px);height:clamp(44px,13vh,52px)}#launch .portrait{width:44vh}}
 @media(prefers-reduced-motion:reduce){#dots i{animation:none}#title,#stage{transition:none}}
+#friends #fList{grid-template-columns:repeat(5,minmax(0,1fr));max-width:min(640px,86vw);gap:clamp(8px,2vw,15px)}
+#friends{padding-top:34px}
+#fList .choice,#playTray button{aspect-ratio:1;border-radius:26%;background:linear-gradient(#fff8ed,#ffdda2);box-shadow:inset 0 1px 3px white,0 4px 10px #321a0d40;display:grid;place-items:center;min-width:0}
+#fList .choice:active,#playTray button:active{transform:scale(.91)}
+#fList .choice svg,#playTray svg,#playCue svg,#playHint svg{width:87%;height:87%;overflow:visible}
+#fList [data-k=seek] img,#fList [data-k=bed] img,#fList [data-k=bath] img{filter:none}
+#fList [data-k=seek]::after{display:none}
+#fList [data-k=seek]{outline:3px solid #ffe194}
+#saveAlert{position:absolute;top:-108px;left:12px;max-width:calc(100% - 24px);padding:8px 12px;border-radius:12px;background:#552617;color:white;font:600 14px/1.2 system-ui}
+#playTray,#playCue{display:none;position:absolute;z-index:4;align-items:center;justify-content:center}
+.atPlay #playTray{display:flex;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);gap:clamp(5px,1.3vmin,12px)}
+#playTray button{width:clamp(44px,min(12.2vw,15vh),84px);flex:none}
+#playTray img,#playCue img{width:100%;height:100%;object-fit:contain}
+.atPlay #playCue:not(:empty),#playHint:not([hidden]){display:flex;background:#fff5db;border:3px solid white;border-radius:50px;box-shadow:0 4px 14px #40261059;pointer-events:none;gap:5px;padding:5px}
+.atPlay #playCue{top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);min-width:52px;min-height:52px}
+#playCue i{display:block;border-radius:50%;width:12px;height:12px;background:#197376}
+#playCue svg,#playCue img{width:44px;height:44px}
+#playHint{position:absolute;z-index:5;transform:translate(-50%,-50%);width:54px;height:54px;align-items:center;justify-content:center}
+.atPlay #tray,.atPlay #tr,.atPlay #bAlbum{visibility:hidden;pointer-events:none}
+@media(min-aspect-ratio:115/100){
+ #friends{padding-top:16px;padding-bottom:56px;width:min(46vw,410px)}
+ #friends #fList{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:min(330px,calc(75vh - 88px))}
+ #fList .choice:last-child{grid-column:2}
+ #saveAlert{top:auto;bottom:4px;left:8px;width:31%;padding:5px;font-size:11px}
+ .atPlay #playTray{left:max(10px,env(safe-area-inset-left));top:50%;bottom:auto;transform:translateY(-50%);flex-direction:column}
+ #playTray button{width:clamp(44px,12vh,92px)}
+ .atPlay #tl{right:max(12px,env(safe-area-inset-right))}
+}
+@media(prefers-reduced-motion:reduce){
+ .first #tr .lg,#bPals.new,.fc.busy img{animation:none!important}
+ #friends,#wear,#pics .pola,.top{transition:none!important}
+}
+#friends #fList .choice{min-height:0;width:100%}
+#friends #fList [data-k=seek]::after{display:block}
+@media(min-aspect-ratio:115/100){#friends #fList .choice:last-child{grid-column:2}}
+.atPlay #hand,.atPlay #help{display:none!important}
+#friends #fList .choice{position:relative}
+@media(max-width:455px) and (orientation:portrait){.atPlay #playCue{left:59%}}
 </style>
 </head>
 <body>
@@ -164,12 +202,17 @@ h1 span{display:block;transform:rotate(-2.5deg)}h1 span+span{transform:rotate(1.
 <button class="tool glass" id="bCam" aria-label="Take a photo"><img alt=""></button>
 </div>
 <div id="wear" class="glass"><button id="wClose" aria-label="Close the dressing-up basket"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="wList"></div></div>
-<div id="friends" class="glass"><button id="fClose" aria-label="Close"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="fList"></div><button class="ver" id="ver2"></button></div>
+<div id="playTray"></div><div id="playCue"></div><div id="playHint" hidden></div>
+<div id="friends" class="glass"><div id="saveAlert" role="status" hidden>New changes may not save</div><button id="fClose" aria-label="Close"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button><div id="fList"></div><button class="ver" id="ver2"></button></div>
 <div id="title"><h1><span>Grumpy</span><span>Crumpet</span></h1><div id="go"><svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="5.200" cy="10.500" rx="2.200" ry="2.900" transform="rotate(-24 5.200 10.500)"/><ellipse cx="9.500" cy="6" rx="2.300" ry="3.100" transform="rotate(-8 9.500 6)"/><ellipse cx="14.500" cy="6" rx="2.300" ry="3.100" transform="rotate(8 14.500 6)"/><ellipse cx="18.800" cy="10.500" rx="2.200" ry="2.900" transform="rotate(24 18.800 10.500)"/><path d="M12 10.800c-3 0-6.300 3.500-6.300 6.500 0 2.200 1.600 3.300 3.300 3.200 1.200-.1 2-.6 3-.6s1.800.5 3 .6c1.700.1 3.300-1 3.300-3.200 0-3-3.300-6.500-6.300-6.500z"/></svg></div></div>
 <button class="ver" id="ver"></button>
 <div id="album" hidden><div id="pics"></div><button id="bClose" aria-label="Close photos"><svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3.400" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
 
+<script id="releaseFiles" type="application/json">{"crumpet.js":"YDBmilj8d5u6O+QotAunQoAbeHEwfNmblR/SjM+pel8=","play.js":"JhV6icOCgzrGoMcBvBLjyrZwNBckKeP81ENf960O2wE=","plus.txt":"BFlrfyNFsq0+bI4dgJNViRf7Hgta98NEvT2gCx57IwU=","bath.txt":"ZPvaRywAUxfik1m8f1fjjbReHZqTfrevoMf83/UVsXw=","snuffles.txt":"CjRydzIQTPfTwF8rkuuOPiLexmHpx84jUIJ7AmVVmYA=","voice-uk-1.bin":"EpK+W8mw/8RIDIlgZQDu2DuV+XJSKytwAZfpoGBlsFw=","icon.png":"OAtUpXMb9HZMuWrtW+TK9gqK2l7vKhN2toU+MKFeSa8=","art00.txt":"oHBIR3oD9Y2G8d7EVUe8ttTsLtvbjCl9BrqmXG1twXY=","art01.txt":"QebuTX2wkap2GE77X2yhbDMkh9iaxXo8aiYiAWRx414=","art02.txt":"oO4GJGx75Z91/IlcpdOGBfudWUWHQlzd10xRubWsHdI=","art03.txt":"MKrXKd1YEj2jxdjBs1Bz0Ye2jheb9MIEl+kfHQzvu6c=","art04.txt":"ZAmnE4Qs+jTm2sLg20HCiBRo9QS/YDJe3s6wL5I3d1Q=","art05.txt":"LrzB1mbEFnM2t+lc9Li9d0okIhyW3tOCQQjWoMZcjp4=","art06.txt":"JIIP7qxThSCknYrLcnkiBVZlWoDvXuEc48WovMupjZc=","art07.txt":"sf5gJ3myvb7gtSQWxz/+9l4LDfkN4bZG93zZzxlxHg8=","art08.txt":"RMzfrZ7ij6kiAqzNartyK7zvx4VGilJFsHRPUCAsgSk=","art09.txt":"nSqG1dInthfcOvlLuRmQnOZuBp21ya2HgMqoyn/9DSg=","art10.txt":"QUQnV645Um5dsvXvo2R26vcasJVPfk3rY/nUonoCwrE=","art11.txt":"vQrPyVCq51sSkUdNk+0NP/BCnguCDuvLIjQ9t1d5n8g="}</script>
 <script>
+const releaseFiles=JSON.parse(document.getElementById("releaseFiles").textContent);
+const integrityFor=name=>"sha256-"+releaseFiles[name];
+
 const VERSION=document.querySelector('meta[name=version]').content;
 // Grown-ups: five quick taps on the version number fetch the newest game and open it again. Saved things are not touched.
 {
@@ -180,11 +223,26 @@ const VERSION=document.querySelector('meta[name=version]').content;
   const get=async(u,cache='no-cache')=>{const r=await fetch(u,{cache,signal:stop.signal});if(!r.ok)throw Error(u+' '+r.status);return r};
   try{
    const page=await(await get(location.pathname,'reload')).text(),found=page.match(/name="version" content="([\d.]+)"/);if(!found)throw Error('no version');
-   const files=['crumpet.js?v='+found[1],'plus.txt','bath.txt','snuffles.txt','voice-uk-1.bin',...Array.from({length:12},(_,i)=>'art'+String(i).padStart(2,'0')+'.txt')];let done=0;
-   await Promise.all(files.map(async f=>{await(await get(f)).arrayBuffer();if(!stop.signal.aborted)show('Refreshing '+Math.round(++done/files.length*100)+'%')}));
+   const match=page.match(/<script id="releaseFiles" type="application\/json">([^<]+)/);
+   if(!match)throw Error("Missing release details");
+   const expected=JSON.parse(match[1]),files=Object.keys(expected);
+   if(Object.keys(releaseFiles).some(name=>!expected[name]))throw Error("Missing release file");
+   let next=0,done=0;
+   async function check(){
+     while(next<files.length&&!stop.signal.aborted){
+       const name=files[next++];
+       if(!/^[a-z0-9-]+\.(js|txt|bin|png)$/.test(name))throw Error("Invalid file");
+       const path=name.endsWith(".js")?name+"?v="+found[1]:name;
+       const data=await(await get(path)).arrayBuffer();
+       const digest=await crypto.subtle.digest("SHA-256",data);
+       if(btoa(String.fromCharCode(...new Uint8Array(digest)))!==expected[name])throw Error("Mixed files");
+       if(!stop.signal.aborted)show("Refreshing "+Math.round(++done/files.length*100)+"%");
+     }
+   }
+   await Promise.all(Array.from({length:4},check));
    try{sessionStorage.setItem('crumpet-refreshed',VERSION+'|'+found[1])}catch(e){}
    location.reload();
-  }catch(e){stop.abort();console.warn('Refresh stopped',e);busy=false;show('No connection · still v'+VERSION,6000)}
+  }catch(e){stop.abort();console.warn('Refresh stopped',e);busy=false;show((e.message==="Mixed files"?"Update incomplete · still v":"No connection · still v")+VERSION,6000)}
   finally{clearTimeout(late)}
  };
  for(const v of vers){v.setAttribute('aria-label','Version '+VERSION+'. Tap five times to refresh the game');v.addEventListener('pointerup',e=>{e.stopPropagation();if(busy)return;n=e.timeStamp-last<1200?n+1:1;last=e.timeStamp;if(n>=5){n=0;refresh()}else if(n>=2)show((5-n)+' more…',1500)})}
@@ -232,7 +290,8 @@ requestAnimationFrame(()=>requestAnimationFrame(async()=>{
  try {
  let done=0;
  const parts=await Promise.all(Array.from({length:12},async(_,i)=>{
-   const r=await fetch('art'+String(i).padStart(2,'0')+'.txt');
+   const name='art'+String(i).padStart(2,'0')+'.txt';
+   const r=await fetch(name,{integrity:integrityFor(name)});
    if(!r.ok)throw Error('Game data '+i+' returned '+r.status);
    const data=await r.text();
    launchProgress();
@@ -244,9 +303,19 @@ requestAnimationFrame(()=>requestAnimationFrame(async()=>{
  } catch(e){console.error(e);launchFailure();return}
  
  label.textContent='Loading Crumpet’s rooms…';
+ const extraScript=document.createElement('script');
+ extraScript.src='play.js?v='+VERSION;
+ extraScript.integrity=integrityFor('play.js');
+ extraScript.onerror=launchFailure;
+ extraScript.onload=()=>{
+ if(body.classList.contains('nogl'))return;
+ launchProgress();
  const js=document.createElement('script');
+ js.integrity=integrityFor('crumpet.js');
  js.onerror=launchFailure;
  js.onload=()=>{launchProgress();window.crumpetData=null;if(!body.classList.contains('nogl'))label.textContent='Drawing the first scene…'};
  js.src='crumpet.js?v='+VERSION;document.head.append(js);
+ };
+ document.head.append(extraScript);
 }));
 </script></body></html>
