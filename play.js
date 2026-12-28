@@ -33,7 +33,12 @@ window.createCrumpetPlay = function (g) {
   }
   const labels={cafe:'Crumpet’s café',wash:'Laundry day',camp:'Camp in the garden',fort:'Cushion fort'};
   const strip=$('playTray'), cue=$('playCue'), marker=$('playHint');
-  let state=null, hintTime=0, later=0,off=0;
+  let state=null, claim=null, hintTime=0, later=0,off=0;
+  const bulk={cafe:[[0,2.9,2.2]],wash:[[.45,2.9,1.85],[2.13,.65,1.7]],fort:[[-2.6,1.16,1.8],[2.6,1.16,1.8]],camp:[[0,-.2,4.1],[0,4.5,3.1,'view'],[2.28,2.4,1.6]]};
+  function solids(p){
+    if(!claim)return null;
+    return claim.guest!==p?claim.list:claim.open?null:claim.list.filter(b=>!b[3]);
+  }
   function hint(k,x=.5,y=.25){
     marker.replaceChildren(image(k));marker.style.left=x*100+'%';marker.style.top=y*100+'%';
     marker.hidden=false;hintTime=1.1;
@@ -57,6 +62,7 @@ window.createCrumpetPlay = function (g) {
     if(off>1.3){hint('paw',Math.max(.22,Math.min(.78,h.x/innerWidth)),Math.max(.22,Math.min(.72,h.y/innerHeight)));later=6;off=0}
   }
   function close(){
+    claim=null;
     const s=state;if(!s)return;
     state=null;scene.remove(s.root);for(const o of s.owned)o.dispose();
     strip.replaceChildren();cue.replaceChildren();document.body.classList.remove('atPlay');
@@ -295,25 +301,30 @@ window.createCrumpetPlay = function (g) {
     yield*g.travel(key);
     const root=new Group(),cat=g.cat();
     root.position.copy(cat.pos);root.position.y=0;
+    const mine=claim={list:bulk[key].map(([x,z,r,view])=>[root.position.x+x,root.position.z+z,r,view])};
+    const inWay=()=>g.friends().some(p=>p.vis&&!p.gone&&p.loc==='floor'&&mine.list.some(([x,z,r])=>Math.hypot(p.x-x,p.z-z)<r-.45));
+    for(let t=0;t<2.2&&inWay();t+=.1)yield .1;
     const s=state={root,owned:new Set(),time:0,idle:0,key};
     scene.add(root);const a=parts(s);
     if(key==='cafe')cafe(s,a);else if(key==='wash')laundry(s,a);else shelter(s,a,key==='camp');
-    if(key==='cafe'||key==='camp'||key==='wash'||key==='fort'){
+    let ask=0;
+    function invite(){
       const friend=g.pick(g.friends().filter(p=>p.free()&&p.loc==='floor'&&!p.ride));
-      if(friend){
-        s.guest=friend;
-        friend.set((function*(){
-          const seat=key==='fort'?[0,3.3]:key==='wash'?[-2.3,2.25]:key==='camp'?[-1.75,1.05]:[-2.65,1.55];
-          yield*friend.walkTo(root.position.x+seat[0],root.position.z+seat[1],{speed:4.5,max:5});
-          yield*friend.face_({x:root.position.x,z:root.position.z+3});
-          friend.M.setPose('sit');while(state===s)yield .2;
-        })(),'visitor')
-      }
+      if(!friend)return;
+      s.guest=mine.guest=friend;
+      friend.set((function*(){
+        const seat=key==='fort'?[0,3.3]:key==='wash'?[-2.3,2.25]:key==='camp'?[-1.75,1.05]:[-2.65,1.55];
+        if(key==='camp'){yield*friend.walkTo(root.position.x-.6,root.position.z+4.6,{speed:4.5,max:6});mine.open=true}
+        yield*friend.walkTo(root.position.x+seat[0],root.position.z+seat[1],{speed:4.5,max:5});
+        yield*friend.face_({x:root.position.x,z:root.position.z+3});
+        friend.M.setPose('sit');while(state===s)yield .2;
+      })(),'visitor')
     }
+    invite();
     document.body.classList.add('atPlay');snd.pop();
     while(state===s){
       if(s.action){const k=s.action;s.action=null;yield*s.react(k)}
-      else {yield .1;s.idle+=.1;if(s.idle>6){pulse($('do-'+(s.order||('sock'+s.match)))||strip.firstElementChild);s.idle=0}}
+      else {if(!s.guest&&s.time>ask){ask=s.time+1.5;invite()}yield .1;s.idle+=.1;if(s.idle>6){pulse($('do-'+(s.order||('sock'+s.match)))||strip.firstElementChild);s.idle=0}}
     }
   }
   function touch(x,y){
@@ -323,5 +334,5 @@ window.createCrumpetPlay = function (g) {
     if(Math.hypot(x-head.x,y-head.y)<Math.min(innerWidth,innerHeight)*.18){g.happy();snd.chirp();hint('heart');return}
     select(s,s.key==='cafe'?(s.meal.length?'serve':s.order):s.key==='wash'?'sock'+s.match:s.key==='camp'?'lamp':s.roofOn?'tumble':'roof');
   }
-  return {menu,activity,close,step,hint,touch,get current(){return state?.key},get running(){return !!state}};
+  return {menu,solids,activity,close,step,hint,touch,get current(){return state?.key},get running(){return !!state}};
 };
