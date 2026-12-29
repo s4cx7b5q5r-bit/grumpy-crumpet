@@ -1,6 +1,6 @@
 'use strict';
 window.createCrumpetPlay = function (g) {
-  const {Group, Mesh, Shape, ShapeGeometry, BoxGeometry, SphereGeometry, CylinderGeometry, TorusGeometry,
+  const {Group, Mesh, InstancedMesh, CanvasTexture, PlaneGeometry, DoubleSide, Shape, ShapeGeometry, BoxGeometry, SphereGeometry, CylinderGeometry, TorusGeometry,
     MeshStandardMaterial, MeshBasicMaterial, V, scene, snd, tapEl, say, calm} = g;
   const $ = id => document.getElementById(id);
   const icons = {
@@ -34,7 +34,7 @@ window.createCrumpetPlay = function (g) {
   const labels={cafe:'Crumpet’s café',wash:'Laundry day',camp:'Camp in the garden',fort:'Cushion fort'};
   const strip=$('playTray'), cue=$('playCue'), marker=$('playHint');
   let state=null, claim=null, hintTime=0, later=0,off=0;
-  const bulk={cafe:[[0,2.9,2.2]],wash:[[.45,2.9,1.85],[2.13,.65,1.7]],fort:[[-2.6,1.16,1.8],[2.6,1.16,1.8]],camp:[[0,-.2,4.1],[0,4.5,3.1,'view'],[2.28,2.4,1.6]]};
+  const bulk={cafe:[[0,2.9,2.2]],wash:[[.45,2.9,1.85],[2.13,.65,1.7]],fort:[[-2.6,1.16,1.8],[2.6,1.16,1.8]],camp:[[0,-.2,4.1],[0,4.5,3.1,'view'],[2.55,2.65,1.6]]};
   function solids(p){
     if(!claim)return null;
     return claim.guest!==p?claim.list:claim.open?null:claim.list.filter(b=>!b[3]);
@@ -86,13 +86,28 @@ window.createCrumpetPlay = function (g) {
   function count(n){if(n>0&&n<=10){say('n'+n,3);snd.ding((n-1)%5)}}
   function parts(s){
     const own=o=>(s.owned.add(o),o);
+    const materials=new Map(),sphere=own(new SphereGeometry(1,20,14));
+    function paint(colour,light){
+      const key=(light?'lit':'solid')+colour;
+      if(!materials.has(key))materials.set(key,own(light?new MeshBasicMaterial({color:colour}):new MeshStandardMaterial({color:colour,roughness:.8})));
+      return materials.get(key)
+    }
+    function repeat(p,geometry,c,n,place){
+      const batch=own(new InstancedMesh(own(geometry),paint(c,false),n)),part=new Group();
+      for(let i=0;i<n;i++){place(part,i);part.updateMatrix();batch.setMatrixAt(i,part.matrix)}
+      batch.castShadow=batch.receiveShadow=true;p.add(batch);
+    }
+    function texture(draw){
+      const c=document.createElement('canvas');c.width=c.height=128;
+      draw(c.getContext('2d'));return own(new CanvasTexture(c))
+    }
     function put(p,o,x,y,z){o.position.set(x,y,z);p.add(o);return o}
     function mesh(p,geometry,colour,x,y,z,light=false){
-      const material=own(light?new MeshBasicMaterial({color:colour}):new MeshStandardMaterial({color:colour,roughness:.8}));
+      const material=paint(colour,light);
       const o=put(p,new Mesh(own(geometry),material),x,y,z);o.castShadow=!light;o.receiveShadow=!light;return o;
     }
     function ball(p,c,x,y,z,a,b=a,d=a,light=false){
-      const o=mesh(p,new SphereGeometry(1,20,14),c,x,y,z,light);o.scale.set(a,b,d);return o
+      const o=mesh(p,sphere,c,x,y,z,light);o.scale.set(a,b,d);return o
     }
     const box=(p,c,x,y,z,w,h,d)=>mesh(p,new BoxGeometry(w,h,d),c,x,y,z);
     const tube=(p,c,x,y,z,r,h)=>mesh(p,new CylinderGeometry(r,r,h,32),c,x,y,z);
@@ -102,7 +117,7 @@ window.createCrumpetPlay = function (g) {
       for(let i=0;i<a.count;i++)a.setXYZ(i,curve(a.getX(i))*w/2,curve(a.getY(i))*.39,curve(a.getZ(i))*.76);
       geom.computeVertexNormals();return mesh(p,geom,c,x,y,z)
     }
-    return {put,mesh,ball,box,tube,cushion,group:(p,x,y,z)=>put(p,new Group(),x,y,z)};
+    return {put,mesh,ball,box,tube,cushion,repeat,texture,paint,group:(p,x,y,z)=>put(p,new Group(),x,y,z)};
   }
   function* serve(s,k){
     const {food,order}=s;
@@ -110,7 +125,9 @@ window.createCrumpetPlay = function (g) {
     if(k!=='serve'){
       if(s.meal.length===3){food.clear();s.meal=[]}
       const m=g.prop(k),scale=1.35/Math.max(...g.size(k));m.scale.setScalar(scale);
-      const y=s.meal.length*.49+.24;
+      if(!m.geometry.boundingBox)m.geometry.computeBoundingBox();
+      const bounds=m.geometry.boundingBox,y=(s.meal.length?s.top:0)-bounds.min.y*scale;
+      s.top=y+bounds.max.y*scale;
       m.position.set((s.meal.length-1)*.1,y,0);food.add(m);s.meal.push(k);show(order,s.meal.length);say('o_'+k,2);
       for(let i=0;i<10;i++){m.position.y=y+(calm?0:.65*(1-i/9)**2);yield 1/60}return
     }
@@ -131,8 +148,17 @@ window.createCrumpetPlay = function (g) {
     s.chef=g.chef();
     const root=s.root;
     const t=a.group(root,0,0,2.9);a.tube(t,0x9d6041,0,.11,0,.86,.18);a.tube(t,0x9d6041,0,.58,0,.24,1);
-    a.tube(t,0xa2603e,0,1.08,0,1.55,.21);a.tube(t,0xffdeb0,0,1.21,0,1.58,.08);
-    for(let j=0;j<20;j++){let v=j*Math.PI/10;a.ball(t,j%2?0xfdf1cd:0xd75f4a,1.49*Math.sin(v),1.11,1.49*Math.cos(v),.256,.2,.22)}
+    a.tube(t,0xa2603e,0,1.08,0,1.55,.21);
+    const cloth=a.tube(t,0xffedcb,0,1.21,0,1.58,.08);
+    cloth.material.map=a.texture(ctx=>{
+      ctx.fillStyle='white';ctx.fillRect(0,0,128,128);ctx.fillStyle='rgba(207,84,65,.32)';
+      for(let i=0;i<128;i+=16){ctx.fillRect(i,0,8,128);ctx.fillRect(0,i,128,8)}
+    });
+    const trim=new SphereGeometry(1,14,10);
+    [0xd75f4a,0xfdf1cd].forEach((c,j)=>a.repeat(t,trim,c,10,(o,i)=>{
+      const v=(2*i+j)*Math.PI/10;
+      o.position.set(1.49*Math.sin(v),1.11,1.49*Math.cos(v));o.scale.set(.256,.2,.22);o.rotation.y=v
+    }));
     a.tube(t,0x7cafb1,0,1.29,0,1.02,.1);a.tube(t,0xfff9e9,0,1.36,0,.96,.08);
     s.food=a.group(root,0,1.4,2.9);s.meal=[];
     s.options=['crumpet','egg','broc','banana'];s.order=g.pick(s.options);
@@ -151,9 +177,13 @@ window.createCrumpetPlay = function (g) {
     a.ball(wheel,0x245270,0,0,0,.56,.56,.07);
     for(let i=0;i<3;i++)a.ball(wheel,shades[i],.25*Math.cos(i*2.094),.25*Math.sin(i*2.094),.08,.19,.16,.06);
     s.spin=0;
-    a.tube(tub,0xc89560,0,.54,0,1.08,1);
-    for(let i=0;i<5;i++){let t=a.mesh(tub,new TorusGeometry(1.08,.065,8,36),0xe2b477,0,.22+i*.21,0);t.rotation.x=Math.PI/2}
-    for(let i=0;i<12;i++){let v=i*Math.PI/6;a.tube(tub,0xb27a44,1.08*Math.sin(v),.59,1.08*Math.cos(v),.054,.97)}
+    const weave=a.mesh(tub,new CylinderGeometry(1.08,1.08,1,32,1,true),0xc89560,0,.54,0);
+    weave.material.side=DoubleSide;
+    a.tube(tub,0x855034,0,.13,0,1.075,.14);
+    a.repeat(tub,new TorusGeometry(1.08,.065,8,36),0xe2b477,5,(o,i)=>{o.position.y=.22+i*.21;o.rotation.x=Math.PI/2});
+    a.repeat(tub,new CylinderGeometry(.054,.054,.97,10),0xb27a44,12,(o,i)=>{
+      const v=i*Math.PI/6;o.position.set(1.08*Math.sin(v),.59,1.08*Math.cos(v))
+    });
     const post=a.group(s.root,0,0,-1.5);
     for(const x of [-2.68,2.68])a.tube(post,0xba7650,x,2.72,0,.07,5.44);
     a.box(post,0xfff3d6,0,5.24,0,5.4,.04,.04);
@@ -167,13 +197,18 @@ window.createCrumpetPlay = function (g) {
       sock.visible=false;
     }
     let order=[],done=0;
-    function next(){if(!order.length)order=[0,1,2].sort(()=>Math.random()-.5);s.match=order.pop();show('sock'+s.match,done)}
-    function reset(){for(const t of socks)t.visible=false;done=0;order=[];next()}
+    function next(){s.match=order.pop();show('sock'+s.match,done)}
+    function reset(first){
+      for(const t of socks)t.visible=false;done=0;
+      order=[0,1,2].sort(()=>Math.random()-.5);
+      if(first!==undefined)order.push(...order.splice(order.indexOf(first),1));
+      next()
+    }
     reset();controls(s,[['sock0','Spotted sock'],['sock1','Striped sock'],['sock2','Star sock'],['clear','Wash again']]);
     s.animate=dt=>{if(s.spin>0){s.spin-=dt;wheel.rotation.z+=dt*(calm?.3:4)*Math.min(s.spin,1)}if(!calm)for(let i=0;i<6;i++)socks[i].rotation.z=.1*Math.sin(s.time*3+i)};
     s.react=function*(k){
       s.spin=2.3;if(k==='clear'){reset();snd.splash(.5);return}
-      if(done===3)reset();
+      if(done===3)reset(+k.slice(-1));
       const j=+k.slice(-1),match=j===s.match;
       if(socks[j].visible){snd.bubble();pulse($('do-sock'+s.match));return}
       for(let i=0;i<(match?2:1);i++){
@@ -220,13 +255,23 @@ window.createCrumpetPlay = function (g) {
     }
     if(camp){
       roof=canopy();
-      const base=a.group(root,2.28,0,2.4);
+      const base=a.group(root,2.55,0,2.65);
       a.tube(base,0x663f32,0,.15,0,.48,.26);
       lamp=a.mesh(base,new CylinderGeometry(.34,.34,.84,24),0xffd65b,0,.67,0,true);
       a.tube(base,0x53362d,0,1.16,0,.44,.17);
       a.mesh(base,new TorusGeometry(.27,.047,8,20),0x664130,0,1.42,0);
-      glow=a.ball(root,0xffce5a,2.28,.05,2.4,1.36,.025,1.13,true);glow.material.transparent=true;glow.material.opacity=.3;glow.material.depthWrite=false;
-      for(let i=0;i<9;i++)lights.push(a.ball(root,0xffeb86,0,0,0,.059,.059,.059,true));
+      const soft=a.texture(ctx=>{
+        const fade=ctx.createRadialGradient(64,64,0,64,64,64);
+        fade.addColorStop(0,'white');fade.addColorStop(.42,'rgba(255,255,255,.56)');fade.addColorStop(1,'rgba(255,255,255,0)');
+        ctx.fillStyle=fade;ctx.fillRect(0,0,128,128)
+      });
+      glow=a.group(base,0,0,0);
+      const pool=a.mesh(glow,new PlaneGeometry(3.5,3),0xffc044,0,.07,0,true);
+      pool.rotation.x=-Math.PI/2;
+      const halo=a.mesh(glow,new PlaneGeometry(1.9,1.9),0xffe18a,0,.7,.36,true);
+      for(const o of [pool,halo])Object.assign(o.material,{map:soft,transparent:true,opacity:o===pool?.56:.38,depthWrite:false});
+      const mote=new SphereGeometry(.059,8,6);
+      for(let i=0;i<9;i++)lights.push(a.mesh(root,mote,0xffeb86,0,0,0,true));
     }
     function drop(){
       for(const p of pads)p.visible=false;
@@ -256,8 +301,8 @@ window.createCrumpetPlay = function (g) {
         }
         trim.geometry.computeVertexNormals();
         a.ball(p,0xffe6b8,0,.39,0,.09,.03,.09)}
-      p.visible=true;p.material.color.set(shades[j]);
-      if(camp){p.position.set(side*(row===0?1.24:2.05),.38+(row===2?.72:0),row===0?2.26:.3);p.rotation.y=side*.22}
+      p.visible=true;p.material=a.paint(shades[j],false);
+      if(camp){p.position.set(side*(row===0?1.05:2.05),.38+(row===2?.72:0),row===0?2.26:.3);p.rotation.y=side*(row===0?.08:.22)}
       else{p.position.set(side*2.6,.4+row*.77,1.16);p.rotation.y=side*1.1+Math.sin(i)*.14}
       p.rotation.z=0;
     }
