@@ -1,7 +1,7 @@
 'use strict';
 window.createCrumpetPlay = function (g) {
-  const {Group, Mesh, InstancedMesh, CanvasTexture, PlaneGeometry, DoubleSide, Shape, ShapeGeometry, BoxGeometry, SphereGeometry, CylinderGeometry, TorusGeometry,
-    MeshStandardMaterial, MeshBasicMaterial, V, scene, snd, tapEl, say, calm} = g;
+  const {Group, Mesh, InstancedMesh, CanvasTexture, PlaneGeometry, Shape, ShapeGeometry, BoxGeometry, SphereGeometry, CylinderGeometry, TorusGeometry,
+    MeshBasicMaterial, V, scene, snd, tapEl, say, calm} = g;
   const $ = id => document.getElementById(id);
   const icons = {
     cafe:'<path fill="#e65b42" d="M12 29h72v50H12z"/><path fill="#fff0c9" d="M20 39h56v31H20z"/><path fill="#ea5441" d="M7 30 19 12h58l12 18v6q-8 11-16 0-8 11-16 0-9 11-18 0-8 11-16 0-8 11-16 0Z"/><path fill="#fff6dd" d="M23 30l7-18h9l-1 18v6q-8 11-15 0zm34 0-1-18h10l7 18v6q-8 11-16 0Z"/><path fill="#54babb" d="M32 48h26v10a13 12 0 1 1-26 0z"/><circle fill="none" stroke="#54babb" stroke-width="5" cx="60" cy="56" r="7"/><rect x="8" y="70" width="80" height="10" rx="4" fill="#99582b"/>',
@@ -87,37 +87,83 @@ window.createCrumpetPlay = function (g) {
   function parts(s){
     const own=o=>(s.owned.add(o),o);
     const materials=new Map(),sphere=own(new SphereGeometry(1,20,14));
-    function paint(colour,light){
-      const key=(light?'lit':'solid')+colour;
-      if(!materials.has(key))materials.set(key,own(light?new MeshBasicMaterial({color:colour}):new MeshStandardMaterial({color:colour,roughness:.8})));
+    const garden=s.key==='camp';
+    function paint(colour,kind,extra){
+      const key=kind+colour;
+      if(!materials.has(key))materials.set(key,own(kind===true?new MeshBasicMaterial({color:colour}):g.stuff(kind||'enamel',colour,{dull:garden,...extra})));
       return materials.get(key)
     }
-    function repeat(p,geometry,c,n,place){
-      const batch=own(new InstancedMesh(own(geometry),paint(c,false),n)),part=new Group();
+    function repeat(p,geometry,c,kind,n,place){
+      const batch=own(new InstancedMesh(own(geometry),paint(c,kind),n)),part=new Group();
       for(let i=0;i<n;i++){place(part,i);part.updateMatrix();batch.setMatrixAt(i,part.matrix)}
-      batch.castShadow=batch.receiveShadow=true;p.add(batch);
+      batch.receiveShadow=true;p.add(batch);
+    }
+    let soot=null;
+    function shade(p,x,z,w,d,strength=.5){
+      if(!soot){
+        const map=texture(ctx=>{
+          const f=ctx.createRadialGradient(64,64,0,64,64,64);
+          f.addColorStop(0,'rgba(255,255,255,1)');f.addColorStop(.55,'rgba(255,255,255,.72)');f.addColorStop(1,'rgba(255,255,255,0)');
+          ctx.fillStyle=f;ctx.fillRect(0,0,128,128)
+        });
+        soot={geometry:own(new PlaneGeometry(1,1)),material:n=>own(new MeshBasicMaterial({color:0x1b100a,map,transparent:true,opacity:n,depthWrite:false}))};
+      }
+      const o=put(p,new Mesh(soot.geometry,soot.material(strength)),x,garden?.04:.15,z);
+      o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);o.renderOrder=1;return o
     }
     function texture(draw){
       const c=document.createElement('canvas');c.width=c.height=128;
       draw(c.getContext('2d'));return own(new CanvasTexture(c))
     }
     function put(p,o,x,y,z){o.position.set(x,y,z);p.add(o);return o}
-    function mesh(p,geometry,colour,x,y,z,light=false){
-      const material=paint(colour,light);
-      const o=put(p,new Mesh(own(geometry),material),x,y,z);o.castShadow=!light;o.receiveShadow=!light;return o;
+    function mesh(p,geometry,colour,x,y,z,kind){
+      const o=put(p,new Mesh(own(geometry),paint(colour,kind)),x,y,z);o.castShadow=o.receiveShadow=kind!==true;return o;
     }
-    function ball(p,c,x,y,z,a,b=a,d=a,light=false){
-      const o=mesh(p,sphere,c,x,y,z,light);o.scale.set(a,b,d);return o
+    function ball(p,c,x,y,z,a,b=a,d=a,kind){
+      const o=mesh(p,sphere,c,x,y,z,kind);o.scale.set(a,b,d);return o
     }
-    const box=(p,c,x,y,z,w,h,d)=>mesh(p,new BoxGeometry(w,h,d),c,x,y,z);
-    const tube=(p,c,x,y,z,r,h)=>mesh(p,new CylinderGeometry(r,r,h,32),c,x,y,z);
+    // a box with its edges rounded off, as real ones are
+    function rounded(w,h,d,r=.05){
+      r=Math.min(r,w/2,h/2,d/2);
+      const geom=new BoxGeometry(w,h,d,6,6,6),p=geom.attributes.position,n=geom.attributes.normal;
+      for(let i=0;i<p.count;i++){
+        const v=[p.getX(i),p.getY(i),p.getZ(i)],half=[w/2,h/2,d/2],core=[0,0,0],out=[0,0,0];
+        for(let k=0;k<3;k++){
+          const step=Math.round((v[k]/half[k]+1)*3),at=[-half[k],-half[k]+r*.35,-half[k]+r,0,half[k]-r,half[k]-r*.35,half[k]][step];
+          core[k]=Math.max(-half[k]+r,Math.min(half[k]-r,at));out[k]=at-core[k]
+        }
+        const l=Math.hypot(...out);
+        if(l>1e-6){const u=out.map(q=>q/l);p.setXYZ(i,core[0]+u[0]*r,core[1]+u[1]*r,core[2]+u[2]*r);n.setXYZ(i,...u)}
+        else p.setXYZ(i,...core)
+      }
+      return geom
+    }
+    const box=(p,c,x,y,z,w,h,d,kind,r)=>mesh(p,rounded(w,h,d,r),c,x,y,z,kind);
+    const tube=(p,c,x,y,z,r,h,kind)=>mesh(p,new CylinderGeometry(r,r,h,32),c,x,y,z,kind);
+    // a turned disc: the same as a tube, with a soft rim
+    function disc(p,c,x,y,z,r,h,kind){
+      const o=mesh(p,sphere,c,x,y,z,kind);o.geometry=own(new SphereGeometry(1,40,16));
+      const v=o.geometry.attributes.position,e=Math.min(h/2,.07);
+      for(let i=0;i<v.count;i++){
+        const q=Math.hypot(v.getX(i),v.getZ(i))||1e-6,t=Math.atan2(v.getY(i),q),flat=Math.abs(t)>1.0;
+        const R=flat?(r-e)*Math.min(1,(Math.PI/2-Math.abs(t))/.5708):r-e+e*Math.cos(t*1.5708),Y=flat?Math.sign(t)*h/2:(h/2-e)*Math.sign(Math.round(t*20))+e*Math.sin(t*1.5708);
+        v.setXYZ(i,v.getX(i)/q*R,Y,v.getZ(i)/q*R)
+      }
+      o.geometry.computeVertexNormals();return o
+    }
     function cushion(p,c,x,y,z,w=2.3){
-      const geom=new SphereGeometry(1,28,18),a=geom.attributes.position;
+      const geom=new SphereGeometry(1,44,22),a=geom.attributes.position;
       const curve=v=>Math.sign(v)*Math.pow(Math.abs(v),.49);
-      for(let i=0;i<a.count;i++)a.setXYZ(i,curve(a.getX(i))*w/2,curve(a.getY(i))*.39,curve(a.getZ(i))*.76);
-      geom.computeVertexNormals();return mesh(p,geom,c,x,y,z)
+      for(let i=0;i<a.count;i++){
+        // plump in the middle, pinched at the seam, dimpled by the button
+        const q=Math.hypot(a.getX(i),a.getZ(i))||1e-6,cx=a.getX(i)/q,cz=a.getZ(i)/q,r=Math.pow(Math.min(1,q),.72);
+        const ruck=1+.035*Math.sin(Math.atan2(cz,cx)*14)*r*r*(1-r)*4;
+        const y=Math.sign(a.getY(i))*(.41*Math.pow(Math.max(0,1-r**3.4),.58)*ruck-.055*Math.exp(-r*r*26));
+        a.setXYZ(i,curve(cx)*r*w/2,y,curve(cz)*r*.76)
+      }
+      geom.computeVertexNormals();return mesh(p,geom,c,x,y,z,'knit')
     }
-    return {put,mesh,ball,box,tube,cushion,repeat,texture,paint,group:(p,x,y,z)=>put(p,new Group(),x,y,z)};
+    return {put,mesh,ball,box,tube,disc,cushion,repeat,texture,paint,shade,group:(p,x,y,z)=>put(p,new Group(),x,y,z)};
   }
   function* serve(s,k){
     const {food,order}=s;
@@ -147,19 +193,17 @@ window.createCrumpetPlay = function (g) {
   function cafe(s,a){
     s.chef=g.chef();
     const root=s.root;
-    const t=a.group(root,0,0,2.9);a.tube(t,0x9d6041,0,.11,0,.86,.18);a.tube(t,0x9d6041,0,.58,0,.24,1);
-    a.tube(t,0xa2603e,0,1.08,0,1.55,.21);
-    const cloth=a.tube(t,0xffedcb,0,1.21,0,1.58,.08);
-    cloth.material.map=a.texture(ctx=>{
-      ctx.fillStyle='white';ctx.fillRect(0,0,128,128);ctx.fillStyle='rgba(207,84,65,.32)';
-      for(let i=0;i<128;i+=16){ctx.fillRect(i,0,8,128);ctx.fillRect(0,i,128,8)}
-    });
-    const trim=new SphereGeometry(1,14,10);
-    [0xd75f4a,0xfdf1cd].forEach((c,j)=>a.repeat(t,trim,c,10,(o,i)=>{
+    const t=a.group(root,0,0,2.9);a.shade(t,0,0,3.7,3.7);
+    a.disc(t,0xa5683f,0,.18,0,.9,.2,'wood');a.tube(t,0xa5683f,0,.62,0,.22,.9,'post');a.ball(t,0xa5683f,0,.5,0,.34,.15,.34,'wood');
+    a.disc(t,0xa5683f,0,1.08,0,1.55,.21,'wood');
+    a.paint(0xfff1d8,'canvas',{check:0xd6614d,every:2.6});
+    a.disc(t,0xfff1d8,0,1.21,0,1.6,.1,'canvas');
+    const trim=new SphereGeometry(1,16,12);
+    [0xd75f4a,0xfdf1cd].forEach((c,j)=>a.repeat(t,trim,c,'sock',10,(o,i)=>{
       const v=(2*i+j)*Math.PI/10;
       o.position.set(1.49*Math.sin(v),1.11,1.49*Math.cos(v));o.scale.set(.256,.2,.22);o.rotation.y=v
     }));
-    a.tube(t,0x7cafb1,0,1.29,0,1.02,.1);a.tube(t,0xfff9e9,0,1.36,0,.96,.08);
+    a.disc(t,0x7cafb1,0,1.29,0,1.02,.1,'china');a.disc(t,0xfff9e9,0,1.345,0,.95,.1,'china');
     s.food=a.group(root,0,1.4,2.9);s.meal=[];
     s.options=['crumpet','egg','broc','banana'];s.order=g.pick(s.options);
     controls(s,[[s.options[0],'Crumpet'],['egg','Egg'],['broc','Broccoli'],['banana','Banana'],['serve','Serve the plate'],['clear','Clear the plate']]);
@@ -168,32 +212,33 @@ window.createCrumpetPlay = function (g) {
   function laundry(s,a){
     const tub=a.group(s.root,.45,0,2.9),socks=[];
     const washer=a.group(s.root,2.13,0,.65);
-    a.box(washer,0x79b4c3,0,1.12,0,1.65,2.24,1.46);
-    a.box(washer,0xfbf4dd,0,1.97,.75,1.65,.39,.08);
-    a.box(washer,0x427990,-.32,1.96,.8,.64,.14,.06);
-    a.ball(washer,0xf77e64,.51,1.97,.83,.12,.12,.055);
+    a.shade(washer,0,0,2.9,2.6,.55);a.shade(tub,0,0,3.2,3.2);
+    a.box(washer,0x79b4c3,0,1.15,0,1.65,2.24,1.46,'enamel',.11);
+    a.box(washer,0xfbf4dd,0,1.95,.72,1.52,.37,.1,'enamel',.045);
+    a.box(washer,0x427990,-.32,1.95,.765,.64,.14,.06,'china',.03);
+    a.ball(washer,0xf77e64,.51,1.95,.78,.12,.12,.06,'china');
     const wheel=a.group(washer,0,.94,.78);
-    a.mesh(wheel,new TorusGeometry(.59,.083,10,36),0xfff5de,0,0,.06);
-    a.ball(wheel,0x245270,0,0,0,.56,.56,.07);
-    for(let i=0;i<3;i++)a.ball(wheel,shades[i],.25*Math.cos(i*2.094),.25*Math.sin(i*2.094),.08,.19,.16,.06);
+    a.mesh(wheel,new TorusGeometry(.59,.083,10,36),0xfff5de,0,0,.0);
+    a.ball(wheel,0x245270,0,0,0,.56,.56,.09,'china');
+    for(let i=0;i<3;i++)a.ball(wheel,shades[i],.25*Math.cos(i*2.094),.25*Math.sin(i*2.094),.055,.19,.16,.06,'sock');
     s.spin=0;
-    const weave=a.mesh(tub,new CylinderGeometry(1.08,1.08,1,32,1,true),0xc89560,0,.54,0);
-    weave.material.side=DoubleSide;
-    a.tube(tub,0x855034,0,.13,0,1.075,.14);
-    a.repeat(tub,new TorusGeometry(1.08,.065,8,36),0xe2b477,5,(o,i)=>{o.position.y=.22+i*.21;o.rotation.x=Math.PI/2});
-    a.repeat(tub,new CylinderGeometry(.054,.054,.97,10),0xb27a44,12,(o,i)=>{
-      const v=i*Math.PI/6;o.position.set(1.08*Math.sin(v),.59,1.08*Math.cos(v))
+    const side=new CylinderGeometry(1.08,1.02,1,40,1,true);
+    a.mesh(tub,side,0xc89560,0,.62,0,'wicker');a.mesh(tub,side,0x9a6a3d,0,.62,0,'wicker').scale.x=-.985;
+    a.tube(tub,0x855034,0,.2,0,1.0,.12,'wicker');
+    a.repeat(tub,new TorusGeometry(1.06,.082,10,44),0xe2b477,'wicker',6,(o,i)=>{o.position.y=.2+i*.185;o.rotation.x=Math.PI/2;o.scale.setScalar(i===5?1.045:1)});
+    a.repeat(tub,new CylinderGeometry(.05,.05,.97,10),0xb27a44,'post',12,(o,i)=>{
+      const v=i*Math.PI/6;o.position.set(1.085*Math.sin(v),.64,1.085*Math.cos(v))
     });
     const post=a.group(s.root,0,0,-1.5);
-    for(const x of [-2.68,2.68])a.tube(post,0xba7650,x,2.72,0,.07,5.44);
-    a.box(post,0xfff3d6,0,5.24,0,5.4,.04,.04);
+    for(const x of [-2.68,2.68]){a.tube(post,0xba7650,x,2.72,0,.08,5.44,'post');a.ball(post,0xba7650,x,5.48,0,.13,.13,.13,'wood');a.disc(post,0xba7650,x,.2,0,.3,.12,'wood');a.shade(post,x,0,1.1,1.1,.4)}
+    a.box(post,0xfff3d6,0,5.24,0,5.4,.045,.045,'canvas',.02);
     for(let j=0;j<6;j++){
       const sock=a.group(s.root,0,0,0);
-      socks.push(sock);a.tube(sock,shades[j%3],0,-.45,0,.225,.92);
-      a.ball(sock,shades[j%3],-.14,-.92,0,.37,.2,.23);a.tube(sock,0xfff4d6,0,-.08,0,.24,.14);
-      if(j%3===1)for(let z of [-.32,-.52])a.tube(sock,0xfff4d6,0,z,0,.23,.075);
-      else if(j%3===0)a.ball(sock,0xfff4d6,0,-.48,.215,.1,.1,.04);
-      else for(let i=0;i<3;i++)a.box(sock,0xfff4d6,0,-.45,.22,.32,.06,.04).rotation.z=i*Math.PI/3;
+      socks.push(sock);a.tube(sock,shades[j%3],0,-.47,0,.215,.96,'sock');
+      a.ball(sock,shades[j%3],-.14,-.94,0,.38,.215,.235,'sock');a.ball(sock,0xfff4d6,-.4,-.95,0,.15,.165,.18,'sock');a.disc(sock,0xfff4d6,0,-.08,0,.25,.17,'sock');
+      if(j%3===1)for(let z of [-.32,-.52])a.tube(sock,0xfff4d6,0,z,0,.221,.085,'sock');
+      else if(j%3===0)a.ball(sock,0xfff4d6,0,-.48,.2,.1,.1,.04,'sock');
+      else for(let i=0;i<3;i++)a.box(sock,0xfff4d6,0,-.45,.21,.32,.07,.04,'sock',.02).rotation.z=i*Math.PI/3;
       sock.visible=false;
     }
     let order=[],done=0;
@@ -236,29 +281,29 @@ window.createCrumpetPlay = function (g) {
     function canopy(){
       const frame=a.group(root,0,0,-.15);
       for(const sign of [-1,1]){
-        const panel=a.box(frame,camp?(sign<0?0x479f91:0x368377):0xf4bf70,sign*1.65,3.66,0,4.51,.14,4.8);panel.rotation.z=-sign*.75;
-        const edge=a.box(frame,0xffdaa0,sign*1.65,3.66,2.4,4.55,.14,.1);edge.rotation.z=-sign*.75;
-        for(const z of [-2.35,2.35])a.tube(frame,0x955333,sign*3.27,1.1,z,.075,2.2);
-        if(camp)a.box(frame,0x36746a,sign*3.28,1.05,0,.055,2.1,4.6);
+        const panel=a.box(frame,camp?(sign<0?0x479f91:0x368377):0xf4bf70,sign*1.65,3.66,0,4.51,.14,4.8,camp?'canvas':'knit',.07);panel.rotation.z=-sign*.75;
+        const edge=a.box(frame,0xffdaa0,sign*1.65,3.66,2.4,4.55,.17,.14,'wood',.05);edge.rotation.z=-sign*.75;
+        for(const z of [-2.35,2.35])a.tube(frame,0xa5683f,sign*3.27,1.1,z,.085,2.2,'post');
+        if(camp)a.box(frame,0x36746a,sign*3.28,1.05,0,.055,2.1,4.6,'canvas',.02);
       }
       if(camp){
         const outline=new Shape();
         outline.moveTo(-3.27,0);outline.lineTo(3.27,0);outline.lineTo(3.27,2.13);
         outline.lineTo(0,5.18);outline.lineTo(-3.27,2.13);outline.closePath();
-        a.mesh(frame,new ShapeGeometry(outline),0x32655e,0,0,-2.38);
+        a.mesh(frame,new ShapeGeometry(outline),0x32655e,0,0,-2.38,'canvas');
       }
-      a.box(frame,0xe5ac5a,0,5.2,0,.14,.14,5.05);
+      a.box(frame,0xffdaa0,0,5.2,0,.17,.17,5.05,'wood',.06);
       for(let i=-2;i<=2;i++){
-        const flag=a.mesh(frame,new CylinderGeometry(.29,.015,.49,3),[0xff745e,0xffc644,0x70c4be][(i+2)%3],i*.87,4.84-.79*Math.abs(i),2.46);flag.scale.z=.22
+        const flag=a.mesh(frame,new CylinderGeometry(.29,.015,.49,3),[0xff745e,0xffc644,0x70c4be][(i+2)%3],i*.87,4.84-.79*Math.abs(i),2.5,'canvas');flag.scale.z=.22
       }
       return frame
     }
     if(camp){
       roof=canopy();
       const base=a.group(root,2.55,0,2.65);
-      a.tube(base,0x663f32,0,.15,0,.48,.26);
+      a.shade(base,0,0,1.9,1.9);a.disc(base,0x663f32,0,.15,0,.48,.26);
       lamp=a.mesh(base,new CylinderGeometry(.34,.34,.84,24),0xffd65b,0,.67,0,true);
-      a.tube(base,0x53362d,0,1.16,0,.44,.17);
+      a.disc(base,0x53362d,0,1.16,0,.44,.17);for(let i=0;i<4;i++)a.tube(base,0x53362d,.36*Math.cos(i*1.571+.785),.67,.36*Math.sin(i*1.571+.785),.025,.9);
       a.mesh(base,new TorusGeometry(.27,.047,8,20),0x664130,0,1.42,0);
       const soft=a.texture(ctx=>{
         const fade=ctx.createRadialGradient(64,64,0,64,64,64);
@@ -292,7 +337,7 @@ window.createCrumpetPlay = function (g) {
       const i=filled(),side=i%2?1:-1,row=Math.floor(i/2);
       let p=pads[i];
       if(!p){p=a.cushion(root,shades[j],0,0,0,camp?1.85:2.45);pads.push(p);
-        const trim=a.mesh(p,new TorusGeometry(1,.026,6,48),0xffe6b8,0,0,0);trim.rotation.x=Math.PI/2;
+        const trim=a.mesh(p,new TorusGeometry(1,.026,6,48),0xffe6b8,0,0,0,'sock');trim.rotation.x=Math.PI/2;
         const v=trim.geometry.attributes.position;
         for(let l=0;l<v.count;l++){
           let x=v.getX(l),y=v.getY(l),r=Math.hypot(x,y);
@@ -300,8 +345,9 @@ window.createCrumpetPlay = function (g) {
           v.setXYZ(l,r*f(x/r)*(camp?.94:1.24),r*f(y/r)*.77,v.getZ(l));
         }
         trim.geometry.computeVertexNormals();
-        a.ball(p,0xffe6b8,0,.39,0,.09,.03,.09)}
-      p.visible=true;p.material=a.paint(shades[j],false);
+        a.ball(p,0xffe6b8,0,.365,0,.1,.035,.1,'sock');
+        p.add(p.under=a.shade(root,0,0,camp?2.7:3.3,2.4,.5))}
+      p.visible=true;p.material=a.paint(shades[j],'knit');p.under.visible=camp?row!==2:row===0;p.under.position.y=camp?-.34:-.25;
       if(camp){p.position.set(side*(row===0?1.05:2.05),.38+(row===2?.72:0),row===0?2.26:.3);p.rotation.y=side*(row===0?.08:.22)}
       else{p.position.set(side*2.6,.4+row*.77,1.16);p.rotation.y=side*1.1+Math.sin(i)*.14}
       p.rotation.z=0;
